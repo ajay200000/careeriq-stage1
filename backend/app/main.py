@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.documents import router as documents_router
 from app.api.rag import router as rag_router
+from app.api.career import router as career_router
 from app.database import initialize_database
+
 
 
 @asynccontextmanager
@@ -62,5 +64,10 @@ app.include_router(
 
 app.include_router(
     rag_router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    career_router,
     prefix="/api/v1"
 )

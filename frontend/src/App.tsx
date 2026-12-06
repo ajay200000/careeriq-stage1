@@ -1,4 +1,4 @@
-
+import CareerAnalysis from "./components/CareerAnalysis";
 import {
   useEffect,
   useRef,
@@ -7,9 +7,11 @@ import {
 } from "react";
 
 import {
+  askCareerAssistant,
   checkBackendHealth,
   getDocuments,
   uploadDocument,
+  type AskResponse,
   type DocumentSummary,
   type DocumentType,
 } from "./lib/api";
@@ -49,6 +51,18 @@ function App() {
   const [error, setError] = useState("");
 
   const [preview, setPreview] = useState("");
+
+  const [question, setQuestion] = useState("");
+
+  const [asking, setAsking] = useState(false);
+
+  const [askResponse, setAskResponse] =
+    useState<AskResponse | null>(null);
+
+  const [askError, setAskError] = useState("");
+
+  const [searchScope, setSearchScope] =
+    useState<DocumentType | "all">("all");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -159,6 +173,48 @@ function App() {
   }
 
 
+  async function handleAsk(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    setAskError("");
+    setAskResponse(null);
+
+    if (!question.trim()) {
+      setAskError("Please enter a question.");
+      return;
+    }
+
+    setAsking(true);
+
+    try {
+
+      const result = await askCareerAssistant(
+        question,
+        searchScope === "all"
+          ? undefined
+          : searchScope
+      );
+
+      setAskResponse(result);
+
+    } catch (error) {
+
+      setAskError(
+        error instanceof Error
+          ? error.message
+          : "Unable to generate answer."
+      );
+
+    } finally {
+
+      setAsking(false);
+
+    }
+  }
+
+
   return (
     <main className="app">
       <div className="container">
@@ -171,7 +227,10 @@ function App() {
             </p>
           </div>
 
-          <span className={`status ${status}`}>
+          <span
+            className={`status ${status}`}
+            title={service || undefined}
+          >
             API: {status.toUpperCase()}
           </span>
         </header>
@@ -325,6 +384,126 @@ function App() {
             </div>
           )}
         </section>
+
+
+        <section className="panel">
+
+          <h2>Ask CareerIQ</h2>
+
+          <p className="subtitle">
+            Ask questions about your uploaded resumes
+            and job descriptions.
+          </p>
+
+          <form onSubmit={handleAsk}>
+
+            <label>
+              Search scope
+
+              <select
+                value={searchScope}
+                onChange={(event) =>
+                  setSearchScope(
+                    event.target.value as DocumentType | "all"
+                  )
+                }
+              >
+                <option value="all">
+                  All documents
+                </option>
+
+                <option value="resume">
+                  Resumes only
+                </option>
+
+                <option value="job_description">
+                  Job descriptions only
+                </option>
+              </select>
+            </label>
+
+            <label>
+              Your question
+
+              <textarea
+                rows={3}
+                value={question}
+                onChange={(event) =>
+                  setQuestion(event.target.value)
+                }
+                placeholder="What technical skills does the candidate have?"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={asking || !question.trim()}
+            >
+              {asking
+                ? "Generating answer..."
+                : "Ask CareerIQ"}
+            </button>
+
+          </form>
+
+          {askError && (
+            <p className="error-message">
+              {askError}
+            </p>
+          )}
+
+          {askResponse && (
+
+            <div className="answer-section">
+
+              <h3>AI Response</h3>
+
+              <p>
+                {askResponse.answer}
+              </p>
+
+              {askResponse.insufficient_evidence ? (
+                <p className="error-message">
+                  Supporting evidence was insufficient.
+                </p>
+              ) : (
+                <>
+                  <h3>Supporting Documents</h3>
+
+                  {askResponse.citations.map((citation) => (
+                    <div
+                      className="citation-card"
+                      key={citation.source_id}
+                    >
+
+                      <strong>
+                        [{citation.source_id}]{" "}
+                        {citation.filename}
+                      </strong>
+
+                      <p>
+                        Document: {citation.document_type}
+                      </p>
+
+                      <p>
+                        Page: {citation.page_number ?? "N/A"}
+                      </p>
+
+                      <blockquote>
+                        {citation.excerpt}
+                      </blockquote>
+
+                    </div>
+                  ))}
+                </>
+              )}
+
+            </div>
+          )}
+
+        </section>
+
+        <CareerAnalysis />
 
         <footer>
           CareerIQ · Document Ingestion Engine

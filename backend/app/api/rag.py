@@ -20,6 +20,17 @@ from app.rag.vector_store import (
     get_collection,
 )
 
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.rag.answer_service import answer_question
+
+from app.rag.llm import (
+    LLMUnavailableError,
+    LLMGenerationError,
+)
+
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +86,60 @@ class SearchResponse(BaseModel):
     query: str
     total_results: int
     results: list[SearchResult]
+    
+    
+
+
+class AskRequest(BaseModel):
+
+    query: str = Field(
+        min_length=3,
+        max_length=1000
+    )
+
+    top_k: int = Field(
+        default=5,
+        ge=1,
+        le=10
+    )
+
+    document_id: str | None = None
+
+    document_type: Literal[
+        "resume",
+        "job_description"
+    ] | None = None
+
+
+class CitationResponse(BaseModel):
+
+    source_id: str
+
+    document_id: str
+
+    filename: str
+
+    document_type: str
+
+    page_number: int | None = None
+
+    chunk_index: int
+
+    excerpt: str
+
+
+class AskResponse(BaseModel):
+
+    answer: str
+
+    insufficient_evidence: bool
+
+    citations: list[CitationResponse]
+
+    retrieved_count: int
+
+    model: str
+    
 
 
 @router.post(
@@ -180,3 +245,67 @@ def get_rag_stats():
         "embedding_model": MODEL_NAME,
         "embedding_dimension": get_embedding_dimension(),
     }
+
+
+
+@router.post(
+    "/ask",
+    response_model=AskResponse
+)
+def ask_career_question(
+    payload: AskRequest
+):
+    """
+    Retrieve document context and generate
+    an evidence-grounded LLM response.
+    """
+
+    try:
+
+        result = answer_question(
+            query=payload.query,
+            top_k=payload.top_k,
+            document_id=payload.document_id,
+            document_type=payload.document_type,
+        )
+
+        return result
+
+    except ValueError as exc:
+
+        if "No indexed documents" in str(exc):
+
+            raise HTTPException(
+                status_code=409,
+                detail="Please index documents before asking questions."
+            ) from exc
+
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc)
+        ) from exc
+
+    except LLMUnavailableError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc)
+        ) from exc
+
+    except LLMGenerationError as exc:
+
+        raise HTTPException(
+            status_code=502,
+            detail=str(exc)
+        ) from exc
+
+    except Exception as exc:
+
+        logger.exception(
+            "Career assistant generation failed."
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate an answer."
+        ) from exc
