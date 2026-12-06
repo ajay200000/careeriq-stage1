@@ -115,11 +115,36 @@ export interface AskResponse {
   citations: Citation[];
   retrieved_count: number;
   model: string;
+  retrieval: RetrievalSummary;
+}
+
+export type RetrievalMode =
+  | "vector"
+  | "bm25"
+  | "hybrid";
+
+export type RerankStrategy =
+  | "lexical"
+  | "cross_encoder"
+  | "none";
+
+export interface RetrievalSummary {
+  mode: string;
+  reranked: boolean;
+  rerank_strategy: string | null;
+}
+
+export interface RetrievalOptions {
+  topK?: number;
+  retrievalMode?: RetrievalMode;
+  rerank?: boolean;
+  rerankStrategy?: RerankStrategy;
 }
 
 export async function askCareerAssistant(
   query: string,
-  documentType?: DocumentType
+  documentType?: DocumentType,
+  options: RetrievalOptions = {}
 ): Promise<AskResponse> {
 
   const response = await fetch(
@@ -133,8 +158,13 @@ export async function askCareerAssistant(
 
       body: JSON.stringify({
         query,
-        top_k: 5,
+        top_k: options.topK ?? 5,
         document_type: documentType,
+        retrieval_mode:
+          options.retrievalMode ?? "hybrid",
+        rerank: options.rerank ?? false,
+        rerank_strategy:
+          options.rerankStrategy ?? "lexical",
       }),
     }
   );
@@ -206,6 +236,112 @@ export async function analyzeResume(
         job_document_id: jobDocumentId,
         force_reextract: forceReextract,
       }),
+    }
+  );
+
+  await checkResponse(response);
+
+  return response.json();
+}
+
+
+export interface SearchResult {
+  chunk_id: string;
+  document_id: string;
+  filename: string;
+  document_type: string;
+  chunk_index: number;
+  page_number: number | null;
+  text: string;
+  cosine_similarity: number | null;
+  bm25_score: number | null;
+  rrf_score: number | null;
+  rerank_score: number | null;
+  vector_rank: number | null;
+  bm25_rank: number | null;
+  final_rank: number | null;
+  retrieval_mode: string | null;
+  retrieval_sources: string[];
+  reranked: boolean;
+  rerank_strategy: string | null;
+}
+
+export interface SearchResponse {
+  query: string;
+  retrieval_mode: string;
+  reranked: boolean;
+  total_results: number;
+  results: SearchResult[];
+}
+
+export async function searchDocuments(
+  query: string,
+  options: RetrievalOptions = {}
+): Promise<SearchResponse> {
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/rag/search`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify({
+        query,
+        top_k: options.topK ?? 5,
+        retrieval_mode:
+          options.retrievalMode ?? "hybrid",
+        rerank: options.rerank ?? false,
+        rerank_strategy:
+          options.rerankStrategy ?? "lexical",
+      }),
+    }
+  );
+
+  await checkResponse(response);
+
+  return response.json();
+}
+
+
+export interface EvaluationConfigResult {
+  name: string;
+  retrieval_mode: string;
+  rerank: boolean;
+  rerank_strategy: string;
+  aggregate: Record<string, number | null>;
+  per_query: Array<{
+    query_id: string;
+    query: string;
+    total_relevant: number;
+    metrics: Record<string, number>;
+  }>;
+}
+
+export interface EvaluationResponse {
+  top_k: number;
+  query_count: number;
+  corpus_size: number;
+  best_config: string | null;
+  configs: EvaluationConfigResult[];
+}
+
+export async function runRetrievalEvaluation(
+  topK = 5
+): Promise<EvaluationResponse> {
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/rag/evaluate`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify({ top_k: topK }),
     }
   );
 

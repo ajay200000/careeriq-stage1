@@ -3,7 +3,6 @@ import json
 
 from app.rag import answer_service
 
-
 SAMPLE_CHUNK = {
     "document_id": "resume-123",
     "filename": "resume.pdf",
@@ -18,7 +17,7 @@ def test_answer_with_valid_citation(monkeypatch):
 
     monkeypatch.setattr(
         answer_service,
-        "search_documents",
+        "hybrid_search",
         lambda **kwargs: [SAMPLE_CHUNK]
     )
 
@@ -51,7 +50,7 @@ def test_invalid_citation_fails_closed(monkeypatch):
 
     monkeypatch.setattr(
         answer_service,
-        "search_documents",
+        "hybrid_search",
         lambda **kwargs: [SAMPLE_CHUNK]
     )
 
@@ -82,7 +81,7 @@ def test_insufficient_evidence(monkeypatch):
 
     monkeypatch.setattr(
         answer_service,
-        "search_documents",
+        "hybrid_search",
         lambda **kwargs: [SAMPLE_CHUNK]
     )
 

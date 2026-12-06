@@ -1,14 +1,12 @@
 
 from app import database
-
+from app.rag.bm25 import invalidate_bm25_index
 from app.rag.chunker import chunk_document
-
 from app.rag.embeddings import (
     MODEL_NAME,
     embed_texts,
     get_embedding_model,
 )
-
 from app.rag.vector_store import get_collection
 
 
@@ -106,6 +104,10 @@ def index_document(document_id: str) -> dict:
 
     if stale_ids:
         collection.delete(ids=stale_ids)
+
+    # The BM25 index is built from the collection and must be rebuilt
+    # after chunks are added, updated or removed.
+    invalidate_bm25_index()
 
     return {
         "document_id": document_id,

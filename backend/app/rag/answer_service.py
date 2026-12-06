@@ -2,13 +2,11 @@
 import json
 import re
 
+from app.rag.hybrid import hybrid_search
 from app.rag.llm import (
     OLLAMA_MODEL,
     generate_structured_response,
 )
-
-from app.rag.pipeline import search_documents
-
 
 INSUFFICIENT_EVIDENCE_MESSAGE = (
     "The uploaded documents do not contain "
@@ -93,6 +91,13 @@ def answer_question(
     top_k: int = 5,
     document_id: str | None = None,
     document_type: str | None = None,
+    retrieval_mode: str = "hybrid",
+    candidate_k: int | None = None,
+    rrf_k: int = 60,
+    vector_weight: float = 1.0,
+    bm25_weight: float = 1.0,
+    rerank: bool = False,
+    rerank_strategy: str = "lexical",
 ) -> dict:
     """
     Complete RAG question-answering workflow.
@@ -104,12 +109,27 @@ def answer_question(
         raise ValueError("Question cannot be empty.")
 
     # 1. Retrieve relevant chunks.
-    chunks = search_documents(
+    chunks = hybrid_search(
         query=query,
         top_k=top_k,
         document_id=document_id,
         document_type=document_type,
+        retrieval_mode=retrieval_mode,
+        candidate_k=candidate_k,
+        rrf_k=rrf_k,
+        vector_weight=vector_weight,
+        bm25_weight=bm25_weight,
+        rerank=rerank,
+        rerank_strategy=rerank_strategy,
     )
+
+    retrieval = {
+        "mode": retrieval_mode,
+        "reranked": bool(chunks and chunks[0].get("reranked")),
+        "rerank_strategy": (
+            chunks[0].get("rerank_strategy") if chunks else None
+        ),
+    }
 
     # 2. Handle empty retrieval.
     if not chunks:
@@ -120,6 +140,7 @@ def answer_question(
             "citations": [],
             "retrieved_count": 0,
             "model": OLLAMA_MODEL,
+            "retrieval": retrieval,
         }
 
     # 3. Build source-labelled context.
@@ -222,6 +243,7 @@ question, set insufficient_evidence to true.
             "citations": [],
             "retrieved_count": len(chunks),
             "model": OLLAMA_MODEL,
+            "retrieval": retrieval,
         }
 
     # 9. Remove any invalid inline source references.
@@ -264,4 +286,5 @@ question, set insufficient_evidence to true.
         "citations": cited_sources,
         "retrieved_count": len(chunks),
         "model": OLLAMA_MODEL,
+        "retrieval": retrieval,
     }

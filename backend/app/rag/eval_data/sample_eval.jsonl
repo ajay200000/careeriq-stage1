@@ -1,0 +1,16 @@
+# CareerIQ retrieval evaluation dataset (JSONL).
+#
+# Each line defines one labelled query. Relevance is portable across
+# uploads: a retrieved chunk counts as relevant when it contains the
+# listed term(s). Use "match_all": true to require every term.
+#
+# For exact chunk-level labels, add "relevant_chunk_ids": ["<doc>:<n>"].
+
+{"id": "Q1", "query": "Which programming languages does the candidate know?", "relevant_terms": ["python", "java", "typescript", "javascript", "c++", "c#", "go", "rust"], "document_type": "resume"}
+{"id": "Q2", "query": "Does the candidate have backend API experience with FastAPI?", "relevant_terms": ["fastapi", "backend", "rest api", "django", "flask"]}
+{"id": "Q3", "query": "What machine learning frameworks and models are used?", "relevant_terms": ["machine learning", "pytorch", "tensorflow", "scikit-learn", "llm", "transformer"]}
+{"id": "Q4", "query": "Which cloud platforms and DevOps tools are mentioned?", "relevant_terms": ["aws", "azure", "gcp", "docker", "kubernetes", "terraform", "ci/cd"]}
+{"id": "Q5", "query": "What databases has the candidate worked with?", "relevant_terms": ["postgresql", "mysql", "mongodb", "redis", "sql", "sqlite"]}
+{"id": "Q6", "query": "What frontend frameworks and UI technologies are used?", "relevant_terms": ["react", "vue", "angular", "next.js", "typescript"]}
+{"id": "Q7", "query": "What skills and years of experience are required for the role?", "relevant_terms": ["experience", "years", "required", "skills"], "document_type": "job_description"}
+{"id": "Q8", "query": "Is there evidence of leadership or mentoring experience?", "relevant_terms": ["leadership", "mentor", "led a team", "managed"]}

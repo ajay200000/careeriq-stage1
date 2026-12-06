@@ -1,4 +1,5 @@
 import CareerAnalysis from "./components/CareerAnalysis";
+import RetrievalLab from "./components/RetrievalLab";
 import {
   useEffect,
   useRef,
@@ -14,6 +15,7 @@ import {
   type AskResponse,
   type DocumentSummary,
   type DocumentType,
+  type RetrievalMode,
 } from "./lib/api";
 
 import "./App.css";
@@ -63,6 +65,13 @@ function App() {
 
   const [searchScope, setSearchScope] =
     useState<DocumentType | "all">("all");
+
+  const [retrievalMode, setRetrievalMode] =
+    useState<RetrievalMode>("hybrid");
+
+  const [rerank, setRerank] = useState(false);
+
+  const [topK, setTopK] = useState(5);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -194,7 +203,12 @@ function App() {
         question,
         searchScope === "all"
           ? undefined
-          : searchScope
+          : searchScope,
+        {
+          topK,
+          retrievalMode,
+          rerank,
+        }
       );
 
       setAskResponse(result);
@@ -422,6 +436,68 @@ function App() {
               </select>
             </label>
 
+            <div className="inline-controls">
+
+              <label>
+                Retrieval strategy
+
+                <select
+                  value={retrievalMode}
+                  onChange={(event) =>
+                    setRetrievalMode(
+                      event.target.value as RetrievalMode
+                    )
+                  }
+                >
+                  <option value="hybrid">
+                    Hybrid (vector + BM25)
+                  </option>
+
+                  <option value="vector">
+                    Vector only
+                  </option>
+
+                  <option value="bm25">
+                    BM25 only
+                  </option>
+                </select>
+              </label>
+
+              <label>
+                Results (top k)
+
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={topK}
+                  onChange={(event) =>
+                    setTopK(
+                      Math.min(
+                        10,
+                        Math.max(
+                          1,
+                          Number(event.target.value) || 1
+                        )
+                      )
+                    )
+                  }
+                />
+              </label>
+
+            </div>
+
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={rerank}
+                onChange={(event) =>
+                  setRerank(event.target.checked)
+                }
+              />
+              Rerank results
+            </label>
+
             <label>
               Your question
 
@@ -460,6 +536,17 @@ function App() {
 
               <p>
                 {askResponse.answer}
+              </p>
+
+              <p className="retrieval-summary">
+                Retrieved with{" "}
+                <strong>{askResponse.retrieval.mode}</strong>
+                {" · "}
+                {askResponse.retrieval.reranked
+                  ? `reranked (${askResponse.retrieval.rerank_strategy})`
+                  : "no rerank"}
+                {" · "}
+                {askResponse.retrieved_count} chunks
               </p>
 
               {askResponse.insufficient_evidence ? (
@@ -503,10 +590,12 @@ function App() {
 
         </section>
 
+        <RetrievalLab />
+
         <CareerAnalysis />
 
         <footer>
-          CareerIQ · Document Ingestion Engine
+          CareerIQ · Hybrid RAG & Career Intelligence
         </footer>
 
       </div>
