@@ -56,7 +56,14 @@ class FakeBm25Index:
 
     size = 3
 
-    def search(self, query, top_k=5, document_id=None, document_type=None):
+    def search(
+        self,
+        query,
+        top_k=5,
+        document_id=None,
+        document_type=None,
+        owner_id=None,
+    ):
         return BM25_RESULTS[:top_k]
 
 

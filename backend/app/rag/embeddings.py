@@ -4,7 +4,6 @@ from functools import lru_cache
 
 from sentence_transformers import SentenceTransformer
 
-
 MODEL_NAME = os.getenv(
     "CAREERIQ_EMBEDDING_MODEL",
     "sentence-transformers/all-MiniLM-L6-v2"

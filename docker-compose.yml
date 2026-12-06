@@ -1,0 +1,40 @@
+name: careeriq
+
+services:
+  api:
+    build:
+      context: ./backend
+    environment:
+      CAREERIQ_ENV: ${CAREERIQ_ENV:-development}
+      CAREERIQ_SECRET_KEY: ${CAREERIQ_SECRET_KEY:?Set CAREERIQ_SECRET_KEY in your .env file}
+      CAREERIQ_ALLOWED_ORIGINS: ${CAREERIQ_ALLOWED_ORIGINS:-http://localhost:8080}
+      CAREERIQ_ALLOWED_HOSTS: ${CAREERIQ_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      CAREERIQ_METRICS_TOKEN: ${CAREERIQ_METRICS_TOKEN:-}
+      CAREERIQ_LOG_JSON: ${CAREERIQ_LOG_JSON:-true}
+      CAREERIQ_RATE_LIMIT_ENABLED: ${CAREERIQ_RATE_LIMIT_ENABLED:-true}
+      CAREERIQ_ACCESS_TOKEN_EXPIRE_MINUTES: ${CAREERIQ_ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    volumes:
+      - careeriq-data:/app/data
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  careeriq-data:

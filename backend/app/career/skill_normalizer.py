@@ -2,7 +2,6 @@
 import re
 import unicodedata
 
-
 ALIASES = {
     "lang chain": "langchain",
     "lang graph": "langgraph",

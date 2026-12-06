@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app import database
 from app.rag.answer_service import answer_question
 from app.rag.embeddings import (
     MODEL_NAME,
@@ -17,8 +18,9 @@ from app.rag.llm import (
 from app.rag.pipeline import index_document as run_indexing
 from app.rag.vector_store import (
     COLLECTION_NAME,
-    get_collection,
+    count_chunks,
 )
+from app.security.dependencies import CurrentUser
 
 logger = logging.getLogger(__name__)
 
@@ -166,10 +168,21 @@ def _raise_retrieval_error(exc: ValueError):
     "/index/{document_id}",
     response_model=IndexResponse,
 )
-def index_document_endpoint(document_id: str):
+def index_document_endpoint(
+    document_id: str,
+    current_user: CurrentUser,
+):
     """Index an existing uploaded document."""
 
     try:
+
+        document = database.get_document(
+            document_id,
+            owner_id=current_user["id"],
+        )
+
+        if document is None:
+            raise LookupError("Document not found.")
 
         return run_indexing(document_id)
 
@@ -204,7 +217,10 @@ def index_document_endpoint(document_id: str):
     "/search",
     response_model=SearchResponse,
 )
-def search_endpoint(payload: SearchRequest):
+def search_endpoint(
+    payload: SearchRequest,
+    current_user: CurrentUser,
+):
     """Search document chunks with vector, BM25 or hybrid retrieval."""
 
     if not payload.query.strip():
@@ -216,11 +232,19 @@ def search_endpoint(payload: SearchRequest):
 
     try:
 
+        if payload.document_id and not database.get_document(
+            payload.document_id,
+            owner_id=current_user["id"],
+        ):
+
+            raise LookupError("Document not found.")
+
         results = hybrid_search(
             query=payload.query,
             top_k=payload.top_k,
             document_id=payload.document_id,
             document_type=payload.document_type,
+            owner_id=current_user["id"],
             retrieval_mode=payload.retrieval_mode,
             candidate_k=payload.candidate_k,
             rrf_k=payload.rrf_k,
@@ -238,6 +262,13 @@ def search_endpoint(payload: SearchRequest):
             "results": results,
         }
 
+    except LookupError as exc:
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc),
+        ) from exc
+
     except ValueError as exc:
 
         _raise_retrieval_error(exc)
@@ -253,14 +284,12 @@ def search_endpoint(payload: SearchRequest):
 
 
 @router.get("/stats")
-def get_rag_stats():
-    """Return vector store statistics."""
-
-    collection = get_collection()
+def get_rag_stats(current_user: CurrentUser):
+    """Return vector store statistics for the authenticated user."""
 
     return {
         "collection": COLLECTION_NAME,
-        "total_chunks": collection.count(),
+        "total_chunks": count_chunks(current_user["id"]),
         "embedding_model": MODEL_NAME,
         "embedding_dimension": get_embedding_dimension(),
     }
@@ -270,16 +299,27 @@ def get_rag_stats():
     "/ask",
     response_model=AskResponse,
 )
-def ask_career_question(payload: AskRequest):
+def ask_career_question(
+    payload: AskRequest,
+    current_user: CurrentUser,
+):
     """Retrieve document context and generate an evidence-grounded answer."""
 
     try:
+
+        if payload.document_id and not database.get_document(
+            payload.document_id,
+            owner_id=current_user["id"],
+        ):
+
+            raise LookupError("Document not found.")
 
         result = answer_question(
             query=payload.query,
             top_k=payload.top_k,
             document_id=payload.document_id,
             document_type=payload.document_type,
+            owner_id=current_user["id"],
             retrieval_mode=payload.retrieval_mode,
             candidate_k=payload.candidate_k,
             rrf_k=payload.rrf_k,
@@ -290,6 +330,13 @@ def ask_career_question(payload: AskRequest):
         )
 
         return result
+
+    except LookupError as exc:
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc),
+        ) from exc
 
     except ValueError as exc:
 

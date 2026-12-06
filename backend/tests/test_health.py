@@ -8,7 +8,9 @@ client = TestClient(app)
 def test_root_endpoint() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert response.json() == {"message": "CareerIQ API is running"}
+    payload = response.json()
+    assert payload["message"] == "CareerIQ API is running"
+    assert "version" in payload
 
 
 def test_health_endpoint() -> None:

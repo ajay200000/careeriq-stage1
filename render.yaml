@@ -1,0 +1,63 @@
+# Render blueprint for CareerIQ.
+#
+# 1. Create a new Blueprint in Render and point it at this repository.
+# 2. Set CAREERIQ_SECRET_KEY when Render prompts for it.
+# 3. Update CAREERIQ_ALLOWED_ORIGINS / VITE_API_BASE_URL with the final
+#    service URLs after the first deploy.
+#
+# The API stores SQLite and ChromaDB data on a persistent disk. For
+# horizontal scaling, move both to managed Postgres / a vector database.
+
+services:
+  - type: web
+    name: careeriq-api
+    runtime: docker
+    plan: starter
+    dockerContext: backend
+    dockerfilePath: backend/Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: careeriq-data
+      mountPath: /app/data
+      sizeGB: 5
+    envVars:
+      - key: CAREERIQ_ENV
+        value: production
+      - key: CAREERIQ_SECRET_KEY
+        generateValue: true
+      - key: CAREERIQ_ALLOWED_HOSTS
+        value: careeriq-api.onrender.com
+      - key: CAREERIQ_ALLOWED_ORIGINS
+        sync: false
+      - key: CAREERIQ_METRICS_TOKEN
+        generateValue: true
+      - key: CAREERIQ_LOG_JSON
+        value: "true"
+      - key: WEB_CONCURRENCY
+        value: "1"
+
+  - type: web
+    name: careeriq-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

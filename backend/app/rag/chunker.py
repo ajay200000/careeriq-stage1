@@ -2,7 +2,6 @@
 import re
 from typing import Any
 
-
 PAGE_MARKER = re.compile(
     r"(?m)^\[PAGE\s+(\d+)\]\s*$"
 )

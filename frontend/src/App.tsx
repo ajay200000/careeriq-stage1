@@ -1,4 +1,5 @@
 import CareerAnalysis from "./components/CareerAnalysis";
+import AuthPanel from "./components/AuthPanel";
 import RetrievalLab from "./components/RetrievalLab";
 import {
   useEffect,
@@ -10,9 +11,13 @@ import {
 import {
   askCareerAssistant,
   checkBackendHealth,
+  clearAuthToken,
+  getAuthToken,
+  getCurrentUser,
   getDocuments,
   uploadDocument,
   type AskResponse,
+  type AuthUser,
   type DocumentSummary,
   type DocumentType,
   type RetrievalMode,
@@ -37,6 +42,10 @@ function App() {
   >("checking");
 
   const [service, setService] = useState("");
+
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  const [authReady, setAuthReady] = useState(false);
 
   const [documentType, setDocumentType] =
     useState<DocumentType>("resume");
@@ -76,7 +85,36 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
 
-  // Initialize backend connection and document history.
+  // Restore an existing session from the stored access token.
+  useEffect(() => {
+    let active = true;
+
+    async function restoreSession() {
+      if (!getAuthToken()) {
+        if (active) setAuthReady(true);
+        return;
+      }
+
+      try {
+        const current = await getCurrentUser();
+
+        if (active) setUser(current);
+      } catch {
+        clearAuthToken();
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    }
+
+    void restoreSession();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+
+  // Check backend availability.
   useEffect(() => {
     let active = true;
 
@@ -88,22 +126,6 @@ function App() {
 
         setStatus("online");
         setService(health.service);
-
-        try {
-          const result = await getDocuments();
-
-          if (active) {
-            setDocuments(result);
-          }
-        } catch (err) {
-          if (active) {
-            setError(
-              err instanceof Error
-                ? err.message
-                : "Unable to load documents."
-            );
-          }
-        }
 
       } catch {
         if (active) {
@@ -118,6 +140,51 @@ function App() {
       active = false;
     };
   }, []);
+
+
+  // Load the signed-in user's document history.
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let active = true;
+
+    async function loadDocuments() {
+      try {
+        const result = await getDocuments();
+
+        if (active) {
+          setDocuments(result);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load documents."
+          );
+        }
+      }
+    }
+
+    void loadDocuments();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+
+  function handleLogout() {
+    clearAuthToken();
+    setUser(null);
+    setDocuments([]);
+    setAskResponse(null);
+    setMessage("");
+    setError("");
+    setPreview("");
+  }
 
 
   async function handleUpload(
@@ -229,6 +296,52 @@ function App() {
   }
 
 
+  if (!authReady) {
+    return (
+      <main className="app">
+        <div className="container">
+          <p className="auth-loading">
+            Checking your session...
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+
+  if (!user) {
+    return (
+      <main className="app">
+        <div className="container">
+
+          <header className="header">
+            <div>
+              <h1>CareerIQ</h1>
+              <p>
+                AI-powered Career Intelligence Assistant
+              </p>
+            </div>
+
+            <span
+              className={`status ${status}`}
+              title={service || undefined}
+            >
+              API: {status.toUpperCase()}
+            </span>
+          </header>
+
+          <AuthPanel onAuthenticated={setUser} />
+
+          <footer>
+            CareerIQ · Hybrid RAG & Career Intelligence
+          </footer>
+
+        </div>
+      </main>
+    );
+  }
+
+
   return (
     <main className="app">
       <div className="container">
@@ -241,12 +354,26 @@ function App() {
             </p>
           </div>
 
-          <span
-            className={`status ${status}`}
-            title={service || undefined}
-          >
-            API: {status.toUpperCase()}
-          </span>
+          <div className="header-actions">
+            <span
+              className={`status ${status}`}
+              title={service || undefined}
+            >
+              API: {status.toUpperCase()}
+            </span>
+
+            <span className="account-email">
+              {user.email}
+            </span>
+
+            <button
+              type="button"
+              className="logout-button"
+              onClick={handleLogout}
+            >
+              Sign out
+            </button>
+          </div>
         </header>
 
 

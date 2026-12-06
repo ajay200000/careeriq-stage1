@@ -21,6 +21,7 @@ def _chunk_from_record(
     return {
         "chunk_id": chunk_id,
         "document_id": metadata["document_id"],
+        "owner_id": metadata.get("owner_id", "legacy"),
         "filename": metadata["filename"],
         "document_type": metadata["document_type"],
         "chunk_index": int(metadata["chunk_index"]),
@@ -57,6 +58,7 @@ class Bm25Index:
         top_k: int = 5,
         document_id: str | None = None,
         document_type: str | None = None,
+        owner_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Return chunks ranked by BM25 score.
 
@@ -82,6 +84,9 @@ class Bm25Index:
                 continue
 
             chunk = self.chunks[index]
+
+            if owner_id and chunk.get("owner_id", "legacy") != owner_id:
+                continue
 
             if document_id and chunk.get("document_id") != document_id:
                 continue

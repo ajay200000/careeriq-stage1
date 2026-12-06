@@ -2,23 +2,20 @@
 import logging
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app import database
-
-from app.career.profile_extractor import (
-    get_or_extract_profile,
-)
-
 from app.career.analysis_service import (
     analyze_resume_against_job,
 )
-
-from app.rag.llm import (
-    LLMUnavailableError,
-    LLMGenerationError,
+from app.career.profile_extractor import (
+    get_or_extract_profile,
 )
-
+from app.rag.llm import (
+    LLMGenerationError,
+    LLMUnavailableError,
+)
+from app.security.dependencies import CurrentUser
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +37,7 @@ class CareerMatchRequest(BaseModel):
 @router.post("/extract/{document_id}")
 def extract_document_profile(
     document_id: str,
+    current_user: CurrentUser,
     force: bool = False,
 ):
     """Extract a structured resume or JD profile."""
@@ -48,6 +46,7 @@ def extract_document_profile(
 
         return get_or_extract_profile(
             document_id=document_id,
+            owner_id=current_user["id"],
             force=force,
         )
 
@@ -94,6 +93,7 @@ def extract_document_profile(
 @router.post("/match")
 def match_resume_to_job(
     payload: CareerMatchRequest,
+    current_user: CurrentUser,
 ):
     """Analyze a resume against one job description."""
 
@@ -102,6 +102,7 @@ def match_resume_to_job(
         return analyze_resume_against_job(
             resume_document_id=payload.resume_document_id,
             job_document_id=payload.job_document_id,
+            owner_id=current_user["id"],
             force_reextract=payload.force_reextract,
         )
 
@@ -146,11 +147,15 @@ def match_resume_to_job(
 
 
 @router.get("/analyses/{analysis_id}")
-def get_career_analysis(analysis_id: str):
+def get_career_analysis(
+    analysis_id: str,
+    current_user: CurrentUser,
+):
     """Retrieve a previously saved analysis."""
 
     analysis = database.get_career_analysis(
-        analysis_id
+        analysis_id,
+        owner_id=current_user["id"],
     )
 
     if analysis is None:

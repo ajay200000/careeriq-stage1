@@ -451,3 +451,65 @@ input[type="text"] {
     grid-template-columns: 1fr;
   }
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.account-email {
+  color: #475569;
+  font-size: 13px;
+}
+
+.logout-button {
+  padding: 8px 12px;
+  background: #e2e8f0;
+  color: #1e293b;
+  font-size: 13px;
+}
+
+.auth-panel {
+  max-width: 460px;
+  margin: 0 auto 24px;
+}
+
+.auth-switch {
+  margin-top: 18px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: 14px;
+  font-weight: bold;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.auth-loading {
+  margin-top: 80px;
+  text-align: center;
+  color: #64748b;
+}
+
+input[type="email"],
+input[type="password"],
+input[type="text"],
+input[type="number"],
+textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  box-sizing: border-box;
+}

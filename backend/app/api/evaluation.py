@@ -13,6 +13,7 @@ from app.rag.llm import (
     LLMGenerationError,
     LLMUnavailableError,
 )
+from app.security.dependencies import CurrentUser
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,10 @@ def get_evaluation_dataset():
 
 
 @router.post("/evaluate")
-def evaluate_retrieval_endpoint(payload: EvaluateRequest):
+def evaluate_retrieval_endpoint(
+    payload: EvaluateRequest,
+    current_user: CurrentUser,
+):
     """Evaluate retrieval configurations and optional answer quality."""
 
     try:
@@ -124,6 +128,7 @@ def evaluate_retrieval_endpoint(payload: EvaluateRequest):
             top_k=payload.top_k,
             configs=configs,
             include_answers=payload.include_answers,
+            owner_id=current_user["id"],
         )
 
     except (TypeError, ValueError) as exc:

@@ -1,13 +1,8 @@
-from fastapi.testclient import TestClient
-
 from app.api import evaluation as evaluation_api
 from app.api import rag as rag_api
-from app.main import app
-
-client = TestClient(app)
 
 
-def test_evaluation_dataset_endpoint():
+def test_evaluation_dataset_endpoint(client):
 
     response = client.get("/api/v1/rag/evaluation/dataset")
 
@@ -22,7 +17,7 @@ def test_evaluation_dataset_endpoint():
     assert len(payload["queries"]) == payload["query_count"]
 
 
-def test_search_forwards_retrieval_options(monkeypatch):
+def test_search_forwards_retrieval_options(auth_client, monkeypatch):
 
     captured = {}
 
@@ -34,7 +29,7 @@ def test_search_forwards_retrieval_options(monkeypatch):
 
     monkeypatch.setattr(rag_api, "hybrid_search", fake_search)
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/rag/search",
         json={
             "query": "python fastapi",
@@ -66,9 +61,9 @@ def test_search_forwards_retrieval_options(monkeypatch):
     assert response.json()["retrieval_mode"] == "bm25"
 
 
-def test_search_rejects_invalid_mode():
+def test_search_rejects_invalid_mode(auth_client):
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/rag/search",
         json={
             "query": "python fastapi",
@@ -79,7 +74,7 @@ def test_search_rejects_invalid_mode():
     assert response.status_code == 422
 
 
-def test_ask_forwards_retrieval_options(monkeypatch):
+def test_ask_forwards_retrieval_options(auth_client, monkeypatch):
 
     captured = {}
 
@@ -112,7 +107,7 @@ def test_ask_forwards_retrieval_options(monkeypatch):
 
     monkeypatch.setattr(rag_api, "answer_question", fake_answer)
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/rag/ask",
         json={
             "query": "Which languages does the candidate know?",
@@ -131,7 +126,7 @@ def test_ask_forwards_retrieval_options(monkeypatch):
     assert response.json()["retrieval"]["reranked"] is True
 
 
-def test_evaluate_forwards_configs(monkeypatch):
+def test_evaluate_forwards_configs(auth_client, monkeypatch):
 
     captured = {}
 
@@ -153,7 +148,7 @@ def test_evaluate_forwards_configs(monkeypatch):
         fake_evaluate,
     )
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/rag/evaluate",
         json={
             "queries": [
@@ -189,9 +184,9 @@ def test_evaluate_forwards_configs(monkeypatch):
     assert captured["include_answers"] is False
 
 
-def test_evaluate_rejects_invalid_config():
+def test_evaluate_rejects_invalid_config(auth_client):
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/rag/evaluate",
         json={
             "queries": [
@@ -212,9 +207,9 @@ def test_evaluate_rejects_invalid_config():
     assert response.status_code == 422
 
 
-def test_evaluate_rejects_unlabelled_query():
+def test_evaluate_rejects_unlabelled_query(auth_client):
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/rag/evaluate",
         json={
             "queries": [

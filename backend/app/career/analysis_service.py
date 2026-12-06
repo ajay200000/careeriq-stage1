@@ -1,23 +1,22 @@
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from app import database
-
 from app.career.profile_extractor import (
     get_or_extract_profile,
 )
-
 from app.career.scoring import (
-    compare_skills,
     calculate_experience_score,
     calculate_overall_score,
+    compare_skills,
 )
 
 
 def analyze_resume_against_job(
     resume_document_id: str,
     job_document_id: str,
+    owner_id: str,
     force_reextract: bool = False,
 ) -> dict:
     """
@@ -26,11 +25,13 @@ def analyze_resume_against_job(
 
     # 1. Load and validate the original documents.
     resume_document = database.get_document(
-        resume_document_id
+        resume_document_id,
+        owner_id=owner_id,
     )
 
     job_document = database.get_document(
-        job_document_id
+        job_document_id,
+        owner_id=owner_id,
     )
 
     if resume_document is None:
@@ -52,11 +53,13 @@ def analyze_resume_against_job(
     # 2. Extract or reuse structured profiles.
     resume_result = get_or_extract_profile(
         resume_document_id,
+        owner_id=owner_id,
         force=force_reextract,
     )
 
     job_result = get_or_extract_profile(
         job_document_id,
+        owner_id=owner_id,
         force=force_reextract,
     )
 
@@ -142,7 +145,7 @@ def analyze_resume_against_job(
         ],
 
         "created_at": datetime.now(
-            timezone.utc
+            UTC
         ).isoformat(),
     }
 
@@ -152,6 +155,7 @@ def analyze_resume_against_job(
         resume_document_id=resume_document_id,
         job_document_id=job_document_id,
         result=result,
+        owner_id=owner_id,
     )
 
     return result

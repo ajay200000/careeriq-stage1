@@ -2,18 +2,15 @@
 from pydantic import ValidationError
 
 from app import database
-
 from app.career.schemas import (
-    ResumeProfile,
     JobProfile,
+    ResumeProfile,
 )
-
 from app.rag.llm import (
     OLLAMA_MODEL,
-    generate_structured_response,
     LLMGenerationError,
+    generate_structured_response,
 )
-
 
 MAX_EXTRACTION_CHARS = 30000
 
@@ -60,12 +57,15 @@ Return JSON matching the supplied schema.
 """
 
 
-def extract_profile(document_id: str) -> dict:
+def extract_profile(document_id: str, owner_id: str) -> dict:
     """
     Extract structured candidate or job information.
     """
 
-    document = database.get_document(document_id)
+    document = database.get_document(
+        document_id,
+        owner_id=owner_id,
+    )
 
     if document is None:
         raise LookupError("Document not found.")
@@ -151,6 +151,7 @@ Extract the information according to the system instructions.
 
 def get_or_extract_profile(
     document_id: str,
+    owner_id: str,
     force: bool = False,
 ) -> dict:
     """
@@ -158,7 +159,8 @@ def get_or_extract_profile(
     """
 
     cached = database.get_career_extraction(
-        document_id
+        document_id,
+        owner_id=owner_id,
     )
 
     if cached and not force:
@@ -172,7 +174,7 @@ def get_or_extract_profile(
             "cached": True,
         }
 
-    result = extract_profile(document_id)
+    result = extract_profile(document_id, owner_id=owner_id)
 
     database.save_career_extraction(
         document_id=document_id,
@@ -180,6 +182,7 @@ def get_or_extract_profile(
         extracted_data=result["profile"],
         model_name=result["model"],
         source_truncated=result["source_truncated"],
+        owner_id=owner_id,
     )
 
     result["cached"] = False

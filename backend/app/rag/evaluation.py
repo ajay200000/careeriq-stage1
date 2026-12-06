@@ -348,12 +348,14 @@ def _default_search(
     top_k: int,
     document_type: str | None,
     config: RetrievalConfig,
+    owner_id: str | None,
 ) -> list[dict[str, Any]]:
 
     return hybrid_search(
         query=query,
         top_k=top_k,
         document_type=document_type,
+        owner_id=owner_id,
         retrieval_mode=config.retrieval_mode,
         rerank=config.rerank,
         rerank_strategy=config.rerank_strategy,
@@ -401,6 +403,7 @@ def evaluate_retrieval(
     search_fn: SearchFunction | None = None,
     include_answers: bool = False,
     answer_fn: AnswerFunction | None = None,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     """Evaluate retrieval configurations against a labelled dataset.
 
@@ -423,6 +426,13 @@ def evaluate_retrieval(
 
         corpus = get_bm25_index().chunks
 
+        if owner_id is not None:
+            corpus = [
+                chunk
+                for chunk in corpus
+                if chunk.get("owner_id", "legacy") == owner_id
+            ]
+
     if not corpus:
         raise ValueError("No indexed documents available.")
 
@@ -432,6 +442,7 @@ def evaluate_retrieval(
             top_k=top_k,
             document_type=document_type,
             config=config,
+            owner_id=owner_id,
         )
     )
 
@@ -542,6 +553,7 @@ def evaluate_retrieval(
             config=best_config,
             top_k=top_k,
             answer_fn=answer_fn,
+            owner_id=owner_id,
         )
 
     return response
@@ -658,6 +670,7 @@ def evaluate_answers(
     config: RetrievalConfig,
     top_k: int = 5,
     answer_fn: AnswerFunction | None = None,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     """Run the answer pipeline and aggregate answer-quality metrics."""
 
@@ -675,6 +688,7 @@ def evaluate_answers(
             query=item.query,
             top_k=top_k,
             document_type=item.document_type,
+            owner_id=owner_id,
             retrieval_mode=config.retrieval_mode,
             rerank=config.rerank,
             rerank_strategy=config.rerank_strategy,

@@ -1,7 +1,52 @@
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ??
+  import.meta.env.VITE_API_BASE_URL ||
   "http://127.0.0.1:8000";
+
+const TOKEN_STORAGE_KEY = "careeriq.access_token";
+
+
+export function getAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+
+export function setAuthToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Storage can be unavailable in private browsing; the
+    // in-memory session still works for the current tab.
+  }
+}
+
+
+export function clearAuthToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+
+function withAuth(
+  init: RequestInit = {}
+): RequestInit {
+
+  const token = getAuthToken();
+  const headers = new Headers(init.headers);
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  return { ...init, headers };
+}
 
 export interface HealthResponse {
   status: string;
@@ -31,6 +76,10 @@ export interface DocumentUploadResponse
 
 async function checkResponse(response: Response) {
   if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthToken();
+    }
+
     let message = `Request failed: ${response.status}`;
 
     try {
@@ -65,7 +114,8 @@ export async function getDocuments():
   Promise<DocumentSummary[]> {
 
   const response = await fetch(
-    `${API_BASE_URL}/api/v1/documents`
+    `${API_BASE_URL}/api/v1/documents`,
+    withAuth()
   );
 
   await checkResponse(response);
@@ -86,10 +136,10 @@ export async function uploadDocument(
 
   const response = await fetch(
     `${API_BASE_URL}/api/v1/documents/upload`,
-    {
+    withAuth({
       method: "POST",
       body: formData,
-    }
+    })
   );
 
   await checkResponse(response);
@@ -149,7 +199,7 @@ export async function askCareerAssistant(
 
   const response = await fetch(
     `${API_BASE_URL}/api/v1/rag/ask`,
-    {
+    withAuth({
       method: "POST",
 
       headers: {
@@ -166,7 +216,7 @@ export async function askCareerAssistant(
         rerank_strategy:
           options.rerankStrategy ?? "lexical",
       }),
-    }
+    })
   );
 
   await checkResponse(response);
@@ -224,7 +274,7 @@ export async function analyzeResume(
 
   const response = await fetch(
     `${API_BASE_URL}/api/v1/career/match`,
-    {
+    withAuth({
       method: "POST",
 
       headers: {
@@ -236,7 +286,7 @@ export async function analyzeResume(
         job_document_id: jobDocumentId,
         force_reextract: forceReextract,
       }),
-    }
+    })
   );
 
   await checkResponse(response);
@@ -281,7 +331,7 @@ export async function searchDocuments(
 
   const response = await fetch(
     `${API_BASE_URL}/api/v1/rag/search`,
-    {
+    withAuth({
       method: "POST",
 
       headers: {
@@ -297,7 +347,7 @@ export async function searchDocuments(
         rerank_strategy:
           options.rerankStrategy ?? "lexical",
       }),
-    }
+    })
   );
 
   await checkResponse(response);
@@ -334,7 +384,7 @@ export async function runRetrievalEvaluation(
 
   const response = await fetch(
     `${API_BASE_URL}/api/v1/rag/evaluate`,
-    {
+    withAuth({
       method: "POST",
 
       headers: {
@@ -342,7 +392,99 @@ export async function runRetrievalEvaluation(
       },
 
       body: JSON.stringify({ top_k: topK }),
+    })
+  );
+
+  await checkResponse(response);
+
+  return response.json();
+}
+
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: AuthUser;
+}
+
+
+export async function registerAccount(
+  email: string,
+  password: string,
+  fullName: string
+): Promise<AuthResponse> {
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/auth/register`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify({
+        email,
+        password,
+        full_name: fullName,
+      }),
     }
+  );
+
+  await checkResponse(response);
+
+  const result: AuthResponse = await response.json();
+
+  setAuthToken(result.access_token);
+
+  return result;
+}
+
+
+export async function loginAccount(
+  email: string,
+  password: string
+): Promise<AuthResponse> {
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/auth/login`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify({ email, password }),
+    }
+  );
+
+  await checkResponse(response);
+
+  const result: AuthResponse = await response.json();
+
+  setAuthToken(result.access_token);
+
+  return result;
+}
+
+
+export async function getCurrentUser(): Promise<AuthUser> {
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/auth/me`,
+    withAuth()
   );
 
   await checkResponse(response);

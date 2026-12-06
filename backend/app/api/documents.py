@@ -1,5 +1,5 @@
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Annotated
@@ -15,15 +15,16 @@ from fastapi import (
 from pydantic import BaseModel
 
 from app import database
+from app.config import settings
+from app.security.dependencies import CurrentUser
 from app.services.document_extractor import extract_document_text
-
 
 router = APIRouter(
     prefix="/documents",
     tags=["Documents"]
 )
 
-MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_UPLOAD_SIZE = settings.max_upload_bytes
 
 
 class DocumentType(str, Enum):
@@ -54,6 +55,7 @@ class DocumentUploadResponse(DocumentSummary):
 async def upload_document(
     file: Annotated[UploadFile, File()],
     document_type: Annotated[DocumentType, Form()],
+    current_user: CurrentUser,
 ):
     """Upload, validate, extract and store a document."""
 
@@ -87,7 +89,10 @@ async def upload_document(
     if len(content) > MAX_UPLOAD_SIZE:
         raise HTTPException(
             status_code=413,
-            detail="Maximum upload size is 10 MB."
+            detail=(
+                "Maximum upload size is "
+                f"{MAX_UPLOAD_SIZE // (1024 * 1024)} MB."
+            )
         )
 
     # Extract document text.
@@ -116,6 +121,7 @@ async def upload_document(
 
     document = {
         "id": document_id,
+        "owner_id": current_user["id"],
         "filename": filename,
         "document_type": document_type.value,
         "file_extension": extension,
@@ -124,7 +130,7 @@ async def upload_document(
         "character_count": len(extracted_text),
         "storage_name": storage_name,
         "extracted_text": extracted_text,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
 
     # Save original document and database record.
@@ -157,20 +163,26 @@ async def upload_document(
     "",
     response_model=list[DocumentSummary]
 )
-def get_documents():
-    """List all uploaded documents."""
+def get_documents(current_user: CurrentUser):
+    """List the authenticated user's uploaded documents."""
 
-    return database.list_documents()
+    return database.list_documents(owner_id=current_user["id"])
 
 
 @router.get(
     "/{document_id}",
     response_model=DocumentUploadResponse
 )
-def get_document_by_id(document_id: str):
+def get_document_by_id(
+    document_id: str,
+    current_user: CurrentUser,
+):
     """Get document metadata and an extracted text preview."""
 
-    document = database.get_document(document_id)
+    document = database.get_document(
+        document_id,
+        owner_id=current_user["id"],
+    )
 
     if not document:
         raise HTTPException(

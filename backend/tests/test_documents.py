@@ -2,31 +2,7 @@
 from io import BytesIO
 
 import pymupdf
-import pytest
 from docx import Document
-from fastapi.testclient import TestClient
-
-from app import database
-from app.main import app
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-
-    monkeypatch.setattr(
-        database,
-        "DB_PATH",
-        tmp_path / "test.db"
-    )
-
-    monkeypatch.setattr(
-        database,
-        "UPLOAD_DIR",
-        tmp_path / "uploads"
-    )
-
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def create_test_pdf() -> bytes:
@@ -67,11 +43,11 @@ def create_test_docx() -> bytes:
     return stream.getvalue()
 
 
-def test_pdf_upload(client):
+def test_pdf_upload(auth_client):
 
     pdf_content = create_test_pdf()
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/documents/upload",
         data={"document_type": "resume"},
         files={
@@ -93,11 +69,11 @@ def test_pdf_upload(client):
     assert "Python" in result["text_preview"]
 
 
-def test_docx_upload(client):
+def test_docx_upload(auth_client):
 
     docx_content = create_test_docx()
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/documents/upload",
         data={"document_type": "job_description"},
         files={
@@ -117,9 +93,9 @@ def test_docx_upload(client):
     )
 
 
-def test_invalid_pdf(client):
+def test_invalid_pdf(auth_client):
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/documents/upload",
         data={"document_type": "resume"},
         files={
@@ -134,9 +110,9 @@ def test_invalid_pdf(client):
     assert response.status_code == 422
 
 
-def test_unsupported_file(client):
+def test_unsupported_file(auth_client):
 
-    response = client.post(
+    response = auth_client.post(
         "/api/v1/documents/upload",
         data={"document_type": "resume"},
         files={

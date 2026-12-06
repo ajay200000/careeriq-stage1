@@ -1,11 +1,10 @@
 
-from app.career.skill_normalizer import normalize_skill
-
 from app.career.scoring import (
-    compare_skills,
     calculate_experience_score,
     calculate_overall_score,
+    compare_skills,
 )
+from app.career.skill_normalizer import normalize_skill
 
 
 def test_skill_normalization():

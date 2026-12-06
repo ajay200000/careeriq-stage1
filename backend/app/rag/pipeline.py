@@ -61,6 +61,7 @@ def index_document(document_id: str) -> dict:
 
         metadata = {
             "document_id": document_id,
+            "owner_id": document.get("owner_id", "legacy"),
             "filename": document["filename"],
             "document_type": document["document_type"],
             "chunk_index": int(chunk["chunk_index"]),
@@ -125,6 +126,7 @@ def search_documents(
     top_k: int = 5,
     document_id: str | None = None,
     document_type: str | None = None,
+    owner_id: str | None = None,
 ) -> list[dict]:
     """
     Retrieve semantically similar document chunks
@@ -150,6 +152,11 @@ def search_documents(
 
     # 2. Build metadata filters
     conditions = []
+
+    if owner_id:
+        conditions.append({
+            "owner_id": owner_id
+        })
 
     if document_id:
         conditions.append({
@@ -212,6 +219,8 @@ def search_documents(
             "filename": metadata["filename"],
 
             "document_type": metadata["document_type"],
+
+            "owner_id": metadata.get("owner_id", "legacy"),
 
             "chunk_index": metadata["chunk_index"],
 

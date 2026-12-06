@@ -40,6 +40,7 @@ def hybrid_search(
     top_k: int = 5,
     document_id: str | None = None,
     document_type: str | None = None,
+    owner_id: str | None = None,
     retrieval_mode: str = "hybrid",
     candidate_k: int | None = None,
     rrf_k: int = 60,
@@ -102,6 +103,7 @@ def hybrid_search(
                 top_k=candidate_k,
                 document_id=document_id,
                 document_type=document_type,
+                owner_id=owner_id,
             ),
             source="vector",
         )
@@ -118,6 +120,7 @@ def hybrid_search(
             top_k=candidate_k,
             document_id=document_id,
             document_type=document_type,
+            owner_id=owner_id,
         )
 
     if retrieval_mode == "hybrid":

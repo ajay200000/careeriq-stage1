@@ -4,7 +4,6 @@ from pathlib import Path
 
 import chromadb
 
-
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 CHROMA_DIR = BACKEND_DIR / "data" / "chroma"
@@ -44,3 +43,19 @@ def get_collection():
     )
 
     return collection
+
+
+def count_chunks(owner_id: str | None = None) -> int:
+    """Count indexed chunks, optionally scoped to one owner."""
+
+    collection = get_collection()
+
+    if owner_id is None:
+        return collection.count()
+
+    records = collection.get(
+        where={"owner_id": owner_id},
+        include=[],
+    )
+
+    return len(records.get("ids", []))
