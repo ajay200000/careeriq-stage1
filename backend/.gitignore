@@ -1,8 +1,20 @@
-.venv/
+# Python
 __pycache__/
+*.py[cod]
+.venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .coverage
 htmlcov/
+
+# Local environment
 .env
-*.py[cod]
+.env.*
+!.env.example
+
+# Runtime data (SQLite DB + uploaded documents)
+data/
+*.db
+*.sqlite
+*.sqlite3

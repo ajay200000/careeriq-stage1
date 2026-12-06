@@ -1,14 +1,30 @@
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.documents import router as documents_router
+from app.database import initialize_database
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize application resources."""
+
+    initialize_database()
+
+    yield
+
+
 app = FastAPI(
     title="CareerIQ API",
-    description="AI-powered career intelligence backend",
-    version="0.1.0"
+    description="AI-powered Career Intelligence Backend",
+    version="0.2.0",
+    lifespan=lifespan,
 )
 
-# Allow our local React frontend to communicate
+
 allowed_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -36,3 +52,9 @@ async def health_check():
         "status": "ok",
         "service": "careeriq-api"
     }
+
+
+app.include_router(
+    documents_router,
+    prefix="/api/v1"
+)

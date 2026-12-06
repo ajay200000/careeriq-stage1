@@ -1,0 +1,81 @@
+# ==========================================================
+# CareerIQ - root .gitignore
+# ==========================================================
+
+# ---------- Secrets / local environment ----------
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+*.pem
+*.key
+secrets.json
+
+# ---------- Python (backend) ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# uv / virtual environments
+.venv/
+venv/
+ENV/
+
+# Packaging / build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Test / lint / type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+
+# ---------- Backend runtime data ----------
+# SQLite database and uploaded documents are generated at runtime.
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# ---------- Node / frontend ----------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log
+
+# ---------- Editors / IDEs ----------
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swp
+
+# ---------- OS-generated files ----------
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
